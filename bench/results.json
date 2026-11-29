@@ -163,78 +163,78 @@
       "label": "Code review request (Python)",
       "level": "very-low",
       "before": 292,
-      "after": 240,
-      "pct": 17.80821917808219,
+      "after": 264,
+      "pct": 9.58904109589041,
       "factsKept": 9,
       "factsTotal": 9,
       "missing": [],
       "jsonIntact": null,
-      "dollarsPer1MCalls": 156.0
+      "dollarsPer1MCalls": 84.0
     },
     {
       "file": "05-code-review.txt",
       "label": "Code review request (Python)",
       "level": "low",
       "before": 292,
-      "after": 114,
-      "pct": 60.95890410958904,
+      "after": 122,
+      "pct": 58.21917808219178,
       "factsKept": 9,
       "factsTotal": 9,
       "missing": [],
       "jsonIntact": null,
-      "dollarsPer1MCalls": 534.0
+      "dollarsPer1MCalls": 510.0
     },
     {
       "file": "05-code-review.txt",
       "label": "Code review request (Python)",
       "level": "medium",
       "before": 292,
-      "after": 114,
-      "pct": 60.95890410958904,
+      "after": 122,
+      "pct": 58.21917808219178,
       "factsKept": 9,
       "factsTotal": 9,
       "missing": [],
       "jsonIntact": null,
-      "dollarsPer1MCalls": 534.0
+      "dollarsPer1MCalls": 510.0
     },
     {
       "file": "06-logs.txt",
       "label": "Production logs + stack trace",
       "level": "very-low",
       "before": 873,
-      "after": 848,
-      "pct": 2.86368843069874,
+      "after": 862,
+      "pct": 1.2600229095074456,
       "factsKept": 9,
       "factsTotal": 9,
       "missing": [],
       "jsonIntact": null,
-      "dollarsPer1MCalls": 75.0
+      "dollarsPer1MCalls": 33.0
     },
     {
       "file": "06-logs.txt",
       "label": "Production logs + stack trace",
       "level": "low",
       "before": 873,
-      "after": 564,
-      "pct": 35.39518900343643,
+      "after": 570,
+      "pct": 34.707903780068726,
       "factsKept": 9,
       "factsTotal": 9,
       "missing": [],
       "jsonIntact": null,
-      "dollarsPer1MCalls": 927.0
+      "dollarsPer1MCalls": 909.0
     },
     {
       "file": "06-logs.txt",
       "label": "Production logs + stack trace",
       "level": "medium",
       "before": 873,
-      "after": 564,
-      "pct": 35.39518900343643,
+      "after": 570,
+      "pct": 34.707903780068726,
       "factsKept": 9,
       "factsTotal": 9,
       "missing": [],
       "jsonIntact": null,
-      "dollarsPer1MCalls": 927.0
+      "dollarsPer1MCalls": 909.0
     },
     {
       "file": "07-chat-history.txt",

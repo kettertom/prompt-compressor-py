@@ -7,20 +7,26 @@ import unicodedata
 # ─── NONE ────────────────────────────────────────────────────────────────────
 
 def normalize_whitespace(text: str) -> str:
-    """Collapse multiple spaces/tabs into one, strip trailing whitespace per line."""
-    lines = text.split("\n")
-    lines = [re.sub(r"[ \t]+", " ", line).rstrip() for line in lines]
-    # collapse 3+ blank lines into 2
-    result, blank_count = [], 0
-    for line in lines:
-        if line.strip() == "":
-            blank_count += 1
-            if blank_count <= 2:
+    """Collapse runs of spaces/tabs inside a line, strip trailing whitespace,
+    collapse 3+ blank lines. Leading indentation is kept, and ``` code blocks
+    are left untouched apart from trailing spaces (Python/YAML need indentation)."""
+    out = []
+    for part in re.split(r"(```[\s\S]*?```)", text):
+        if part.startswith("```"):
+            out.append("\n".join(l.rstrip() for l in part.split("\n")))
+            continue
+        lines = [re.sub(r"(\S)[ \t]+", r"\1 ", line).rstrip() for line in part.split("\n")]
+        result, blank_count = [], 0
+        for line in lines:
+            if line.strip() == "":
+                blank_count += 1
+                if blank_count <= 2:
+                    result.append(line)
+            else:
+                blank_count = 0
                 result.append(line)
-        else:
-            blank_count = 0
-            result.append(line)
-    return "\n".join(result)
+        out.append("\n".join(result))
+    return "".join(out)
 
 
 def normalize_unicode(text: str) -> str:
@@ -65,16 +71,14 @@ def strip_license_headers(text: str) -> str:
 
 
 def normalize_indentation(text: str) -> str:
-    """Convert 4-space indents to 2-space (reduces tokens in code-heavy prompts)."""
-    lines = text.split("\n")
-    result = []
-    for line in lines:
-        stripped = line.lstrip(" ")
-        spaces = len(line) - len(stripped)
-        # only compress if multiple of 4
-        if spaces > 0 and spaces % 4 == 0:
-            new_indent = " " * (spaces // 2)
-            result.append(new_indent + stripped)
-        else:
-            result.append(line)
-    return "\n".join(result)
+    """Convert 4-space indents to 2-space inside ``` code blocks, only when the
+    whole block is indented in steps of 4 (halving 2-space code would merge
+    nesting levels)."""
+    def _block(m: "re.Match") -> str:
+        block = m.group(0)
+        indents = [len(l) - len(l.lstrip(" ")) for l in block.split("\n") if l.startswith(" ")]
+        if not indents or any(n % 4 for n in indents):
+            return block
+        return "\n".join(" " * ((len(l) - len(l.lstrip(" "))) // 2) + l.lstrip(" ") if l.startswith(" ") else l
+                         for l in block.split("\n"))
+    return re.sub(r"```[\s\S]*?```", _block, text)

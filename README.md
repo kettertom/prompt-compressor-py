@@ -9,7 +9,7 @@
 Compress prompts **before** sending them to any LLM API. No model required, no API calls, zero overhead. Works with OpenAI, Anthropic, AWS Bedrock, Cohere, or any token-based API.
 
 **No model. No API key. Deterministic. Zero dependencies. Your data never leaves your machine.**
-Most prompt compressors (e.g. LLMLingua) run a language model to decide what to cut. This one uses 30+ rule-based algorithms, so the same input always gives the same output and it is safe for data you can't send anywhere. **At the default level it cut 25% of tokens across 8 real-world prompt types while keeping 94/94 critical instructions and leaving JSON intact** ([benchmark](#benchmark)).
+Most prompt compressors (e.g. LLMLingua) run a language model to decide what to cut. This one uses 30+ rule-based algorithms, so the same input always gives the same output and it is safe for data you can't send anywhere. **At the default level it cut 24% of tokens across 8 real-world prompt types while keeping 94/94 critical instructions and leaving JSON intact** ([benchmark](#benchmark)).
 
 🌐 **Web app**: [prompt-compressor.com](https://prompt-compressor.com)  
 📦 **npm**: [prompt-compressor](https://www.npmjs.com/package/prompt-compressor)  
@@ -92,14 +92,14 @@ prompt-compressor input.txt --level low --output compressed.txt
 
 | Level | Algorithms | Measured reduction ([benchmark](#benchmark)) |
 |-------|-----------|-------------------|
-| `none` | Whitespace, unicode, ANSI, punctuation | 3% avg (0–10%) |
-| `very-low` | + Filler removal, phrase shortening, JSON/SQL minify, license headers | 9% avg (1–31%) |
-| `low` ✅ default | + Hedging, meta-commentary, transitions, number normalization, code comments, exact dedup | **25% avg (0–61%)**, 100% of critical facts kept |
-| `medium` | + Near-duplicate removal (fuzzy / n-gram / Levenshtein), list grouping, TextRank on plain prose only | 26% avg (5–61%), 100% of critical facts kept |
+| `none` | Whitespace, unicode, ANSI, punctuation | 0% avg (0–1%) |
+| `very-low` | + Filler removal, phrase shortening, JSON/SQL minify, license headers | 8% avg (1–31%) |
+| `low` ✅ default | + Hedging, meta-commentary, transitions, number normalization, code comments, exact dedup | **24% avg (0–58%)**, 100% of critical facts kept |
+| `medium` | + Near-duplicate removal (fuzzy / n-gram / Levenshtein), list grouping, TextRank on plain prose only | 26% avg (5–58%), 100% of critical facts kept |
 
-> **`medium` = `low` + near-duplicate removal + light summarization of plain prose.** Code blocks, lists, tables, `Key: value` lines, questions, and any sentence with a rule, number, ID or variable are never removed. On the dense prompts in the benchmark it saves about the same as `low` (26% vs 25%) and kept 94/94 critical facts. It helps most on long, chatty prose.
+> **`medium` = `low` + near-duplicate removal + light summarization of plain prose.** Code blocks, lists, tables, `Key: value` lines, questions, and any sentence with a rule, number, ID or variable are never removed. On the dense prompts in the benchmark it saves about the same as `low` (26% vs 24%) and kept 94/94 critical facts. It helps most on long, chatty prose.
 
-> 🔧 **Upgrade to 0.1.2 or later.** In 0.1.1 and earlier, `medium` chained several summarizers and kept only about 34% of critical facts, and JSON null-field removal re-indented minified JSON (11% saving instead of 45%). Both are fixed.
+> 🔧 **Upgrade to 0.1.3 or later.** 0.1.2 and earlier collapsed indentation inside code blocks to one space (Python code no longer compiled) and removed `()` from function calls (`go();` → `go;`). 0.1.1 and earlier also kept only ~34% of critical facts at `medium` and re-indented minified JSON. All fixed and covered by tests and the benchmark.
 
 ## Variable Protection
 
@@ -126,11 +126,11 @@ The same 8 production-style prompts and must-keep facts as the [JS package bench
 | RAG context (4 retrieved docs) | 431 | 338 | **22%** | $279 | 13/13 ✅ |
 | Agent instructions + tool specs | 333 | 316 | **5%** | $51 | 17/17 ✅ |
 | Tool output (JSON orders) | 448 | 248 | **45%** | $600 | 11/11 ✅ |
-| Code review request (Python) | 292 | 114 | **61%** | $534 | 9/9 ✅ |
-| Production logs + stack trace | 873 | 564 | **35%** | $927 | 9/9 ✅ |
+| Code review request (Python) | 292 | 122 | **58%** | $510 | 9/9 ✅ |
+| Production logs + stack trace | 873 | 570 | **35%** | $909 | 9/9 ✅ |
 | Chat history (8 turns) | 310 | 309 | **0%** | $3 | 11/11 ✅ |
 | Email thread to summarize | 327 | 312 | **5%** | $45 | 12/12 ✅ |
-| **Total** | **3,339** | **2,507** | **25%** | **$2,496** | **94/94** |
+| **Total** | **3,339** | **2,521** | **24%** | **$2,454** | **94/94** |
 
 \* At $3 per 1M input tokens. For your model, multiply by (your price ÷ 3). Tokens counted with OpenAI's `o200k_base` tokenizer.
 
@@ -138,8 +138,8 @@ The same 8 production-style prompts and must-keep facts as the [JS package bench
 
 | Level | Avg. saved | Must-keep facts kept | JSON blocks intact |
 |---|---:|:---:|:---:|
-| `very-low` | 9% | 94/94 (100%) | 1/1 ✅ |
-| `low` | 25% | 94/94 (100%) | 1/1 ✅ |
+| `very-low` | 8% | 94/94 (100%) | 1/1 ✅ |
+| `low` | 24% | 94/94 (100%) | 1/1 ✅ |
 | `medium` | 26% | 94/94 (100%) | 1/1 ✅ |
 
 "JSON blocks intact" = every ```json block still parses and holds the same data as the original (null / empty fields are removed on purpose).

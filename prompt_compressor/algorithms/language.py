@@ -2,17 +2,24 @@
 
 import re
 
+from ._units import outside_fences
+
 # ─── FILLER REMOVAL ──────────────────────────────────────────────────────────
+
+def _cap_next(m: "re.Match") -> str:
+    """Sentence-initial filler was removed: capitalize the word that follows."""
+    return m.group(1).upper()
+
 
 FILLER_PATTERNS = [
     # Sentence openers
-    (r"\bBasically,?\s*", ""),
-    (r"\bEssentially,?\s*", ""),
-    (r"\bActually,?\s*", ""),
-    (r"\bObviously,?\s*", ""),
-    (r"\bClearly,?\s*", ""),
-    (r"\bSimply put,?\s*", ""),
-    (r"\bAt the end of the day,?\s*", ""),
+    (r"\bBasically,?\s*([a-z]?)", _cap_next),
+    (r"\bEssentially,?\s*([a-z]?)", _cap_next),
+    (r"\bActually,?\s*([a-z]?)", _cap_next),
+    (r"\bObviously,?\s*([a-z]?)", _cap_next),
+    (r"\bClearly,?\s*([a-z]?)", _cap_next),
+    (r"\bSimply put,?\s*([a-z]?)", _cap_next),
+    (r"\bAt the end of the day,?\s*([a-z]?)", _cap_next),
     (r"\bIn order to\b", "To"),
     (r"\bin order to\b", "to"),
     (r"\bDue to the fact that\b", "Because"),
@@ -198,12 +205,15 @@ def remove_transitions(text: str) -> str:
 # ─── PARENTHETICAL REMOVAL ───────────────────────────────────────────────────
 
 def remove_parentheticals(text: str) -> str:
-    """Remove parenthetical phrases that don't add meaning."""
-    # Remove parentheses containing only cross-references or obvious clarifications
-    text = re.sub(r"\s*\((?:see|cf\.|compare|note|i\.e\.|e\.g\.)[^)]{0,60}\)", "", text, flags=re.IGNORECASE)
-    # Remove empty parentheses
-    text = re.sub(r"\(\s*\)", "", text)
-    return text
+    """Remove parenthetical phrases that don't add meaning. Never inside ```
+    code blocks, and never "()" right after a name (function calls: go(), f())."""
+    def _block(t: str) -> str:
+        # Remove parentheses containing only cross-references or obvious clarifications
+        t = re.sub(r"\s*\((?:see|cf\.|compare|note|i\.e\.|e\.g\.)[^)]{0,60}\)", "", t, flags=re.IGNORECASE)
+        # Remove empty parentheses that are not a call
+        t = re.sub(r"(?<![\w\])])\(\s*\)", "", t)
+        return re.sub(r"(\S)[ \t]{2,}", r"\1 ", t)
+    return outside_fences(text, _block)
 
 
 # ─── NUMBER NORMALIZATION ────────────────────────────────────────────────────
