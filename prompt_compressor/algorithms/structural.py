@@ -3,6 +3,8 @@
 import re
 import unicodedata
 
+from ._units import outside_fences
+
 
 # ─── NONE ────────────────────────────────────────────────────────────────────
 
@@ -52,9 +54,12 @@ def strip_ansi(text: str) -> str:
 
 def normalize_punctuation(text: str) -> str:
     """Remove redundant punctuation (e.g. '!!!!' -> '!')."""
-    text = re.sub(r"([!?]){2,}", r"\1", text)
-    text = re.sub(r"\.{4,}", "...", text)
-    return text
+    # Only in prose, and only right after a word ("What??" -> "What?"): inside
+    # ``` code, `a ?? b` and `!!x` are operators, not typos.
+    def _block(t: str) -> str:
+        t = re.sub(r"(?<=\S)([!?]){2,}(?!=)", r"\1", t)
+        return re.sub(r"\.{4,}", "...", t)
+    return outside_fences(text, _block)
 
 
 # ─── VERY-LOW ────────────────────────────────────────────────────────────────
