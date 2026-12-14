@@ -6,8 +6,36 @@ import json
 
 # ─── COMMENT STRIPPING ───────────────────────────────────────────────────────
 
+def _comment_start(line: str, marker: str) -> int:
+    """Index where a line comment (`#` or `//`) starts, ignoring markers inside
+    '...', "..." and `...` strings; -1 if none. `://` (URLs), `///` and `#{`
+    (Ruby interpolation) are not comments."""
+    quote = None
+    i = 0
+    while i < len(line):
+        c = line[i]
+        if quote:
+            if c == "\\":
+                i += 1
+            elif c == quote:
+                quote = None
+        elif c in "\"'`":
+            quote = c
+        elif line.startswith(marker, i):
+            if marker == "//" and ((i and line[i - 1] in ":/") or line[i + 2:i + 3] == "/"):
+                i += 2
+                continue
+            if marker == "#" and line[i + 1:i + 2] == "{":
+                i += 1
+                continue
+            return i
+        i += 1
+    return -1
+
+
 def strip_code_comments(text: str) -> str:
-    """Remove single-line and inline // and # comments from code blocks."""
+    """Remove single-line and inline // and # comments from code blocks.
+    String-aware: never cuts "https://x.com" or "a # b" inside a string."""
     # Only operate inside fenced code blocks
     def _strip_block(m: re.Match) -> str:
         lang = m.group(1).lower() if m.group(1) else ""
@@ -19,12 +47,16 @@ def strip_code_comments(text: str) -> str:
             for i, line in enumerate(lines):
                 if i == 0 and line.startswith("#!"):
                     out.append(line)
-                else:
-                    stripped = re.sub(r"\s*#(?!{).*$", "", line)
-                    out.append(stripped)
+                    continue
+                pos = _comment_start(line, "#")
+                out.append(line[:pos].rstrip() if pos >= 0 else line)
             code = "\n".join(out)
         if lang in ("javascript", "js", "typescript", "ts", "java", "c", "cpp", "go", "rust", ""):
-            code = re.sub(r"\s*//(?!/).*$", "", code, flags=re.MULTILINE)
+            out = []
+            for line in code.split("\n"):
+                pos = _comment_start(line, "//")
+                out.append(line[:pos].rstrip() if pos >= 0 else line)
+            code = "\n".join(out)
             # Block comments /* ... */
             code = re.sub(r"/\*[\s\S]*?\*/", "", code)
         return m.group(0)[:m.group(0).find(m.group(2))] + code + "```"
