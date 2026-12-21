@@ -6,10 +6,22 @@ import json
 
 # ─── COMMENT STRIPPING ───────────────────────────────────────────────────────
 
+# Languages whose line comments start with # (and that have no // comments)
+HASH_LANGS = re.compile(
+    r"^(?:py|python|python3|rb|ruby|sh|bash|zsh|shell|console|yaml|yml|toml|ini|conf"
+    r"|dockerfile|make|makefile|r|perl|pl|ps1|powershell)$", re.IGNORECASE)
+# Fences with no code comments at all (in markdown, # is a heading)
+NO_COMMENT_LANGS = re.compile(
+    r"^(?:md|markdown|text|txt|plain|plaintext|csv|tsv|json|jsonl)$", re.IGNORECASE)
+_FENCE_SPLIT = re.compile(r"(```[^\n]*\n[\s\S]*?```)")
+_FENCE = re.compile(r"^```([^\n]*)\n([\s\S]*?)```$")
+_BLOCK_COMMENT = re.compile(r"/\*[\s\S]*?\*/")
+
+
 def _comment_start(line: str, marker: str) -> int:
     """Index where a line comment (`#` or `//`) starts, ignoring markers inside
-    '...', "..." and `...` strings; -1 if none. `://` (URLs), `///` and `#{`
-    (Ruby interpolation) are not comments."""
+    '...', "..." and `...` strings; -1 if none. `://` (URLs), `///`, `#{`
+    (Ruby interpolation) and `#!` (shebang) are not comments."""
     quote = None
     i = 0
     while i < len(line):
@@ -25,7 +37,7 @@ def _comment_start(line: str, marker: str) -> int:
             if marker == "//" and ((i and line[i - 1] in ":/") or line[i + 2:i + 3] == "/"):
                 i += 2
                 continue
-            if marker == "#" and line[i + 1:i + 2] == "{":
+            if marker == "#" and line[i + 1:i + 2] in ("{", "!"):
                 i += 1
                 continue
             return i
@@ -33,35 +45,54 @@ def _comment_start(line: str, marker: str) -> int:
     return -1
 
 
-def strip_code_comments(text: str) -> str:
-    """Remove single-line and inline // and # comments from code blocks.
-    String-aware: never cuts "https://x.com" or "a # b" inside a string."""
-    # Only operate inside fenced code blocks
-    def _strip_block(m: re.Match) -> str:
-        lang = m.group(1).lower() if m.group(1) else ""
-        code = m.group(2)
-        if lang in ("python", "py", "ruby", "rb", "sh", "bash", ""):
-            # Strip # comments (but not shebangs on line 1)
-            lines = code.split("\n")
-            out = []
-            for i, line in enumerate(lines):
-                if i == 0 and line.startswith("#!"):
-                    out.append(line)
-                    continue
-                pos = _comment_start(line, "#")
-                out.append(line[:pos].rstrip() if pos >= 0 else line)
-            code = "\n".join(out)
-        if lang in ("javascript", "js", "typescript", "ts", "java", "c", "cpp", "go", "rust", ""):
-            out = []
-            for line in code.split("\n"):
-                pos = _comment_start(line, "//")
-                out.append(line[:pos].rstrip() if pos >= 0 else line)
-            code = "\n".join(out)
-            # Block comments /* ... */
-            code = re.sub(r"/\*[\s\S]*?\*/", "", code)
-        return m.group(0)[:m.group(0).find(m.group(2))] + code + "```"
+def _strip_line_comments(code: str, slashes: bool, hashes: bool,
+                         whole_line_slashes_only: bool = False) -> str:
+    out = []
+    for line in code.split("\n"):
+        if slashes:
+            i = _comment_start(line, "//")
+            if i >= 0 and not (whole_line_slashes_only and line[:i].strip()):
+                line = line[:i].rstrip(" \t")
+        if hashes:
+            i = _comment_start(line, "#")
+            # only whole-line # comments ("x = 1  # note" stays: # is too
+            # ambiguous mid-line, e.g. shell ${#arr[@]})
+            if i >= 0 and not line[:i].strip():
+                line = ""
+        out.append(line)
+    return "\n".join(out)
 
-    return re.sub(r"```(\w*)\n([\s\S]*?)```", _strip_block, text)
+
+def strip_code_comments(text: str) -> str:
+    """Remove // , # and block comments inside ``` fences. Mirrors the JS port.
+
+    String-aware (never cuts "https://x//y" or "a # b"). Strips # only in
+    #-comment languages and // only in the others (Python `a // 2` is
+    division). Lines outside fences are never touched: "# Title", "#1" and
+    "#urgent" are prose. In a fence with no language only whole-line //
+    comments go, since `n // 2`, `#include`, `# Title` could all be code.
+    """
+    parts = []
+    for p in _FENCE_SPLIT.split(text):
+        m = _FENCE.match(p)
+        if not m:
+            parts.append(p)
+            continue
+        info, code = m.group(1), m.group(2)
+        lang = (info.strip().split() or [""])[0]
+        if NO_COMMENT_LANGS.match(lang):
+            parts.append(p)
+            continue
+        if not lang:
+            code = _strip_line_comments(code, slashes=True, hashes=False,
+                                        whole_line_slashes_only=True)
+        else:
+            is_hash = bool(HASH_LANGS.match(lang))
+            code = _strip_line_comments(code, slashes=not is_hash, hashes=is_hash)
+            if not is_hash:
+                code = _BLOCK_COMMENT.sub("", code)
+        parts.append("```" + info + "\n" + code + "```")
+    return "".join(parts)
 
 
 def strip_docstrings(text: str) -> str:

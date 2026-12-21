@@ -39,7 +39,9 @@ def test_hash_inside_python_strings_is_not_a_comment():
         ast.parse(body)
         assert '"http://e.com/#x"' in body
         assert "\"it's # not a comment\"" in body
-        assert "real comment" not in body and "comment line" not in body
+        # whole-line comments go; inline "# ..." stays, same as the JS port
+        # (mid-line # is ambiguous: shell ${#arr[@]}, $#)
+        assert "comment line" not in body
 
 
 def test_double_slash_inside_js_strings_is_not_a_comment():
