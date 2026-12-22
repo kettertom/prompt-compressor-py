@@ -34,31 +34,35 @@ FILLER_PATTERNS = [
 
 
 # Lead-ins whose sentence must be KEPT: drop only the phrase, then capitalize
-# the next word when the phrase started a sentence.
+# the next word when the phrase started a sentence. Same list and order as the
+# JS port (removeFiller in src/npm-package/src/algorithms.js).
 LEAD_IN_PATTERNS = [
-    r"\bit is important to note that,?\s*",
-    r"\bit should be noted that,?\s*",
-    r"\bit is worth noting that,?\s*",
-    r"\bplease note that,?\s*",
-    r"\bas mentioned (?:above|previously|earlier),?\s*",
+    r"\bplease note that,?\s+",
+    r"\bit is important to note that,?\s+",
+    r"\bit's important to note that,?\s+",
+    r"\bit should be noted that,?\s+",
+    r"\bit is worth noting that,?\s+",
+    r"\bplease be advised that\s+",
+    r"\bit goes without saying(?: that)?,?\s+",
+    r"\bwhat this means is that\s+",
+    r"\bin other words[,:]?\s+",
+    r"\bas mentioned (?:above|earlier|before|previously)[,:]?\s+",
+    r"\bfor the record[,:]?\s+",
+    r"(?:\bplease\s+)?(?<![\w-])note:\s+",   # whole "Please note:", not just "note:"
+    r"\bkindly\s+",
+    r"\bfeel free to\s+",
 ]
-_LEAD_IN = re.compile("|".join(LEAD_IN_PATTERNS), re.IGNORECASE)
+_LEAD_INS = [re.compile(p, re.IGNORECASE) for p in LEAD_IN_PATTERNS]
 _SENTENCE_START = re.compile(r"(?:^|[.!?:]\s*|\n\s*)$")
+_CAP = "\x00CAP"
 
 
 def _drop_lead_ins(text: str) -> str:
-    out, pos = [], 0
-    for m in _LEAD_IN.finditer(text):
-        out.append(text[pos:m.start()])
-        before = "".join(out)
-        rest = text[m.end():]
-        if _SENTENCE_START.search(before) and rest[:1].isalpha():
-            out.append(rest[0].upper())
-            pos = m.end() + 1
-        else:
-            pos = m.end()
-    out.append(text[pos:])
-    return "".join(out)
+    for pattern in _LEAD_INS:
+        text = pattern.sub(
+            lambda m: _CAP if _SENTENCE_START.search(m.string[:m.start()]) else "", text)
+    text = re.sub(r"\x00CAP(\s*)(\S)", lambda m: m.group(1) + m.group(2).upper(), text)
+    return text.replace(_CAP, "")
 
 
 def remove_fillers(text: str) -> str:
